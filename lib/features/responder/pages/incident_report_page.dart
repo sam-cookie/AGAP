@@ -97,54 +97,50 @@ class _IncidentReportPageState extends State<IncidentReportPage> {
 
     _dateOfCallController.text = reportedAt.date;
     _timeOfCallController.text = reportedAt.time;
-    _mobileController.text = reportedAt.time;
-    _atSceneController.text = reportedAt.time;
-    _atPatientController.text = reportedAt.time;
     _patientNameController.text = patientName.lastName;
     _patientFirstNameController.text = patientName.firstName;
     _patientMiController.text = patientName.middleInitial;
     _addressController.text = widget.resident.address;
     _ageController.text = widget.resident.age.replaceAll(' years old', '');
     _sexController.text = widget.resident.gender;
-    _contactController.text = widget.resident.details
-      .firstWhere((d) => d.label.toLowerCase().contains('contact'),
-          orElse: () => const ResidentDetailData(label: '', value: ''))
-      .value;
-    _nextOfKinController.text = widget.resident.details
-        .firstWhere((d) => d.label.toLowerCase().contains('guardian'),
-            orElse: () => const ResidentDetailData(label: '', value: ''))
-        .value;
-    _nokContactController.text = widget.resident.details
-        .firstWhere((d) => d.label.toLowerCase().contains('nok'),
-            orElse: () => const ResidentDetailData(label: '', value: ''))
-        .value;
+    _contactController.text = widget.resident.phone.isNotEmpty
+        ? widget.resident.phone
+        : _detailValue('contact');
+    _nextOfKinController.text = widget.resident.nextOfKin.isNotEmpty
+        ? widget.resident.nextOfKin
+        : _detailValue('guardian');
+    _nokContactController.text = widget.resident.nextOfKinContact.isNotEmpty
+        ? widget.resident.nextOfKinContact
+        : _detailValue('nok');
     _signsSymptomsController.text = widget.resident.detailsTitle;
-    _historyController.text = widget.resident.details
-        .map((detail) => '${detail.label}: ${detail.value}')
-        .join('\n');
+    _historyController.text = widget.resident.conditionsHistory.isNotEmpty
+        ? widget.resident.conditionsHistory
+        : widget.resident.details
+            .map((detail) => '${detail.label}: ${detail.value}')
+            .join('\n');
     _eventController.text = widget.resident.category;
     _providerController.text = widget.profile.name;
     _receivingProviderController.text = widget.teamStation.station;
     _vitalsTimeOneController.text = reportedAt.time;
     _vitalsTimeTwoController.text = reportedAt.time;
-    _pulseController.text = widget.incidentStatus.timestampText;
-    _atArrivalController.text = reportedAt.time;
-    _atHandoverController.text = reportedAt.time;
-    _clearController.text = reportedAt.time;
     _locationController.text = widget.locationSummary.split('•').first.trim();
     _destinationController.text = widget.teamStation.station;
     _stationCodeController.text = widget.teamStation.team;
     _ambulanceUnitController.text = widget.profile.teamAndStationLabel;
     _patientNoController.text = 'INC-${reportedAt.compactStamp}';
     _searchController.text = widget.resident.name;
-    _allergiesController.text = widget.resident.details
-        .where((detail) => detail.label.toLowerCase().contains('allerg'))
-        .map((detail) => detail.value)
-        .join(', ');
-    _medicationsController.text = widget.resident.details
-        .where((detail) => detail.label.toLowerCase().contains('med'))
-        .map((detail) => detail.value)
-        .join(', ');
+    _allergiesController.text = widget.resident.allergies.isNotEmpty
+        ? widget.resident.allergies
+        : widget.resident.details
+            .where((detail) => detail.label.toLowerCase().contains('allerg'))
+            .map((detail) => detail.value)
+            .join(', ');
+    _medicationsController.text = widget.resident.medications.isNotEmpty
+        ? widget.resident.medications
+        : widget.resident.details
+            .where((detail) => detail.label.toLowerCase().contains('med'))
+            .map((detail) => detail.value)
+            .join(', ');
   }
 
   @override
@@ -1361,6 +1357,15 @@ class _IncidentReportPageState extends State<IncidentReportPage> {
   String _displayValue(String value) {
     final trimmed = value.trim();
     return trimmed.isEmpty ? 'Not provided' : trimmed;
+  }
+
+  String _detailValue(String keyword) {
+    return widget.resident.details
+        .firstWhere(
+          (detail) => detail.label.toLowerCase().contains(keyword),
+          orElse: () => const ResidentDetailData(label: '', value: ''),
+        )
+        .value;
   }
 
   String _buildPdfFileName(String patientName) {

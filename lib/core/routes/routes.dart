@@ -17,6 +17,7 @@ import 'package:agap/features/resident/pages/resident_dashboard.dart';
 // import 'package:agap/features/responder/pages/home_page.dart';
 import 'package:agap/features/responder/pages/responder_signup_page.dart';
 import 'package:agap/features/responder/pages/emergency_dashboard_page.dart';
+import 'package:agap/features/responder/pages/normal_dashboard_page.dart';
 import 'package:agap/features/responder/data/responder_dashboard_data.dart';
 
 
@@ -96,7 +97,9 @@ Route<dynamic> generateRoute(RouteSettings settings) {
       final data = settings.arguments as ResponderDashboardData;
       
       return MaterialPageRoute(
-        builder: (_) => ResponderEmergencyDashboardPage(data: data),
+        builder: (_) => data.emergencyDispatch != null
+            ? ResponderEmergencyDashboardPage(data: data)
+            : ResponderNormalDashboardPage(data: data),
       );
 
       // return MaterialPageRoute(

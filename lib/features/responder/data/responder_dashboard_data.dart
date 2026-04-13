@@ -76,6 +76,7 @@ class ResolvedAlertData {
 
 class EmergencyDispatchData {
   const EmergencyDispatchData({
+    required this.alertId,
     required this.dispatchTitle,
     required this.locationSummary,
     required this.map,
@@ -85,6 +86,7 @@ class EmergencyDispatchData {
   });
 
   final String liveDispatchLabel;
+  final String alertId;
   final String dispatchTitle;
   final String locationSummary;
   final EmergencyMapData map;
@@ -125,7 +127,7 @@ class MapCoordinate {
   final double latitude;
   final double longitude;
 }
-
+//added more fields to resident data to make it more comprehensive for the responder dashboard
 class ResidentIncidentData {
   const ResidentIncidentData({
     required this.category,
@@ -134,6 +136,14 @@ class ResidentIncidentData {
     required this.gender,
     required this.age,
     required this.address,
+    required this.phone,
+    required this.nextOfKin,
+    required this.nextOfKinContact,
+    required this.allergies,
+    required this.medications,
+    required this.conditionsHistory,
+    required this.latitude,
+    required this.longitude,
     required this.detailsTitle,
     required this.details,
   });
@@ -144,6 +154,14 @@ class ResidentIncidentData {
   final String gender;
   final String age;
   final String address;
+  final String phone;
+  final String nextOfKin;
+  final String nextOfKinContact;
+  final String allergies;
+  final String medications;
+  final String conditionsHistory;
+  final double latitude;
+  final double longitude;
   final String detailsTitle;
   final List<ResidentDetailData> details;
 }

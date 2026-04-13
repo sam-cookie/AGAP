@@ -63,7 +63,13 @@ void main() async {
       }
       await SupabaseService.client.auth.recoverSession(cachedSession);
       debugPrint("session restored");
-      NavigationService.initialRoute = Routes.root;
+
+      if (cachedRole == "resident") {
+        NavigationService.initialRoute = Routes.residentDashboard;
+      } else if (cachedRole == "responder") {
+        // Responder dashboard requires loaded route arguments, so let auth redirect handle it.
+        NavigationService.initialRoute = Routes.root;
+      }
     } catch (e) {
       debugPrint("Failed to restore session: $e");
     }

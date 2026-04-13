@@ -2,6 +2,7 @@ import 'dart:async';
 import 'alert_dao.dart';
 import 'package:flutter/foundation.dart';
 import 'package:agap/features/services/models/alert.dart';
+import 'package:agap/features/services/models/alert_type.dart';
 import 'package:agap/features/services/nearby_service.dart';
 import 'package:agap/features/services/internet_service.dart';
 import 'package:agap/core/services/supabase_service.dart';
@@ -57,8 +58,8 @@ class SosQueueService {
           continue;
         }
 
-        final type = alert['type']?.toString() ?? '';
-        if (type != 'SAFE' && type != 'DANGER') {
+        final type = alert['type']?.toString().toUpperCase() ?? '';
+        if (!AlertTypes.isSupported(type)) {
           debugPrint('Skipping unknown type alert $alertId');
           await AlertDao.markAsForwarded(alertId);
           continue;

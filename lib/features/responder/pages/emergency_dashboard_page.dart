@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
+import 'package:agap/core/services/supabase_service.dart';
 import 'package:agap/features/responder/data/responder_dashboard_data.dart';
+import 'package:agap/features/responder/data/responder_service.dart';
+import 'package:agap/features/services/models/alert_type.dart';
 import 'package:agap/features/responder/pages/emergency_map_page.dart';
 import 'package:agap/features/responder/pages/incident_report_page.dart';
 import 'package:agap/features/responder/pages/normal_dashboard_page.dart';
@@ -27,6 +30,9 @@ class ResponderEmergencyDashboardPage extends StatefulWidget {
 class _ResponderEmergencyDashboardPageState
     extends State<ResponderEmergencyDashboardPage> {
   late IncidentProgressStatus _currentStatus;
+  bool _hasShownSosDialog = false;
+  bool _isResolving = false;
+  final ResponderService _responderService = ResponderService();
 
   @override
   void initState() {
@@ -34,6 +40,9 @@ class _ResponderEmergencyDashboardPageState
     _currentStatus =
         widget.data.emergencyDispatch?.incidentStatus.status ??
         IncidentProgressStatus.enRoute;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _maybeShowIncomingSosDialog();
+    });
   }
 
   @override
@@ -266,13 +275,15 @@ class _ResponderEmergencyDashboardPageState
           actionLabel: 'OPEN INCIDENT REPORT',
         );
       case IncidentProgressStatus.resolved:
-        return const IncidentStatusData(
+        return IncidentStatusData(
           status: IncidentProgressStatus.resolved,
           badgeLabel: 'RESOLVED',
           title: 'INCIDENT RESOLVED',
           subtitle: 'This incident has been closed.',
-          timestampText: 'Resolution time will appear once this report is completed.',
-          actionLabel: 'MARK AS DONE',
+          timestampText: _isResolving
+              ? 'Saving resolution status...'
+              : 'Resolution time will appear once this report is completed.',
+          actionLabel: _isResolving ? 'SAVING...' : 'MARK AS DONE',
         );
     }
   }
@@ -288,7 +299,7 @@ class _ResponderEmergencyDashboardPageState
         _openIncidentReport();
         break;
       case IncidentProgressStatus.resolved:
-        Navigator.of(context).popUntil((route) => route.isFirst);
+        _returnToNormalDashboard();
         break;
     }
   }
@@ -310,9 +321,47 @@ class _ResponderEmergencyDashboardPageState
     );
 
     if (reportSubmitted == true && mounted) {
+      await _resolveEmergencyDispatch(emergencyDispatch.alertId);
+    }
+  }
+
+  Future<void> _resolveEmergencyDispatch(String alertId) async {
+    if (alertId.trim().isEmpty || !mounted) {
       setState(() {
         _currentStatus = IncidentProgressStatus.resolved;
       });
+      return;
+    }
+
+    setState(() {
+      _isResolving = true;
+    });
+
+    try {
+      await SupabaseService.client
+          .from('alerts')
+          .update({
+            'status': 'resolved',
+          })
+          .eq('id', alertId);
+
+      if (!mounted) return;
+      setState(() {
+        _currentStatus = IncidentProgressStatus.resolved;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not mark incident as resolved: $e'),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isResolving = false;
+        });
+      }
     }
   }
 
@@ -324,12 +373,106 @@ class _ResponderEmergencyDashboardPageState
     );
   }
 
+  Future<void> _returnToNormalDashboard() async {
+    try {
+      final refreshedData = await _responderService.getDashboardData();
+      if (!mounted) return;
+
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) => ResponderNormalDashboardPage(data: refreshedData),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) => ResponderNormalDashboardPage(data: widget.data),
+        ),
+      );
+    }
+  }
+
+  Future<void> _maybeShowIncomingSosDialog() async {
+    if (_hasShownSosDialog || !mounted) return;
+
+    final dispatch = widget.data.emergencyDispatch;
+    if (dispatch == null) return;
+
+    _hasShownSosDialog = true;
+    final residentName = dispatch.resident.name.trim().isEmpty
+        ? 'Resident'
+        : dispatch.resident.name.trim();
+    final emergencyType = dispatch.resident.category.trim().isEmpty
+        ? 'Emergency SOS'
+        : AlertTypes.labelFor(dispatch.resident.category.trim().toUpperCase());
+    final location = _buildIncidentFormLocation(dispatch).trim();
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Emergency SOS Received'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('$residentName needs help.'),
+              const SizedBox(height: 8),
+              Text('Type: $emergencyType'),
+              if (location.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text('Location: $location'),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Dismiss'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Respond'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   String _buildLocationSummary(EmergencyDispatchData dispatch) {
-    final address = dispatch.resident.address.trim();
+    final baseLocation = _buildIncidentFormLocation(dispatch);
     final distance = dispatch.map.distanceLabel.trim();
-    if (address.isEmpty) return distance;
-    if (distance.isEmpty) return address;
-    return '$address  •  $distance';
+    if (baseLocation.isEmpty) return distance;
+    if (distance.isEmpty) return baseLocation;
+    return '$baseLocation  •  $distance';
+  }
+
+  String _buildIncidentFormLocation(EmergencyDispatchData dispatch) {
+    final address = dispatch.resident.address.trim();
+    final coordinates = _formatCoordinates(dispatch.map.residentPosition);
+
+    if (address.isNotEmpty && coordinates.isNotEmpty) {
+      return '$address  •  $coordinates';
+    }
+    if (address.isNotEmpty) {
+      return address;
+    }
+    if (coordinates.isNotEmpty) {
+      return coordinates;
+    }
+    return dispatch.locationSummary.trim();
+  }
+
+  String _formatCoordinates(MapCoordinate coordinate) {
+    if (coordinate.latitude == 0 && coordinate.longitude == 0) {
+      return '';
+    }
+
+    return 'Lat ${coordinate.latitude.toStringAsFixed(5)}, '
+        'Lng ${coordinate.longitude.toStringAsFixed(5)}';
   }
 
   String _buildReportedAtLabel(String reportedAt) {

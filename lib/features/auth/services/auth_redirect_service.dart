@@ -3,6 +3,8 @@ import 'package:agap/core/routes/screen_routes.dart';
 import 'package:agap/core/services/navigation_service.dart';
 
 import 'package:agap/features/auth/services/auth_service.dart';
+import 'package:agap/features/auth/services/resident_service.dart';
+import 'package:agap/features/responder/data/responder_service.dart';
 
 //auth redirect
 //checks if user is logged in
@@ -11,14 +13,12 @@ import 'package:agap/features/auth/services/auth_service.dart';
 //redirect to correct screen
 class AuthRedirectService {
 
-  
-
   final AuthService _authService = AuthService();
+  final ResidentService _residentService = ResidentService();
+  final ResponderService _responderService = ResponderService();
 
   Future<void> handleAuthRedirect({required bool mounted}) async {
     debugPrint("Checking authentication status");
-
-    await _authService.refreshSession();
 
     final user = _authService.currentUser;
 
@@ -44,7 +44,7 @@ class AuthRedirectService {
     if (_authService.isVerified()) {
       debugPrint("User verified");
 
-      final isResponder = await _authService.isResponder(user.id);
+      final isResponder = await _residentService.isResponder(user.id);
       if (!mounted) {
         debugPrint("Widget not mounted, aborting navigation");
         return;
@@ -52,7 +52,15 @@ class AuthRedirectService {
 
       if (isResponder) {
         debugPrint("responder");
-        NavigationService.pushReplacement(Routes.responderDashboard);
+        final data = await _responderService.getDashboardData();
+        if (!mounted) {
+          debugPrint("Widget not mounted after responder data fetch, aborting navigation");
+          return;
+        }
+        NavigationService.pushReplacement(
+          Routes.responderDashboard,
+          arguments: data,
+        );
       } else {
         debugPrint("resident");
         NavigationService.pushReplacement(Routes.residentDashboard);

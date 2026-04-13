@@ -294,6 +294,7 @@ class _ResidentDashboardPageState extends State<ResidentDashboardPage> {
 }
 
 Widget _buildInfoRow(IconData icon, String? text, {bool isHeader = false}) {
+  final displayText = (text ?? '').trim().isEmpty ? 'Not provided' : text!.trim();
   return Row(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -301,7 +302,7 @@ Widget _buildInfoRow(IconData icon, String? text, {bool isHeader = false}) {
       const SizedBox(width: 12),
       Expanded(
         child: Text(
-          text ?? 'N/A',
+          displayText,
           style: TextStyle(
             fontSize: isHeader ? 16 : 13,
             fontWeight: isHeader ? FontWeight.bold : FontWeight.w500,
@@ -346,4 +347,3 @@ Widget _buildLiveReportItem(String title, String subtitle) {
   }
 
 }
-

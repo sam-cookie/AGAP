@@ -16,8 +16,9 @@ class DatabaseService {
 
     return await openDatabase(
       path,
-      version: 1,
+      version: 2,
       onCreate: _createDB,
+      onUpgrade: _upgradeDB,
     );
   }
 
@@ -46,5 +47,35 @@ class DatabaseService {
         type TEXT NOT NULL
       )
     ''');
+  }
+
+  static Future<void> _upgradeDB(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      await _ensureColumn(
+        db,
+        table: 'alerts',
+        column: 'uploaded',
+        definition: 'INTEGER DEFAULT 0',
+      );
+      await _ensureColumn(
+        db,
+        table: 'received_alerts',
+        column: 'uploaded',
+        definition: 'INTEGER DEFAULT 0',
+      );
+    }
+  }
+
+  static Future<void> _ensureColumn(
+    Database db, {
+    required String table,
+    required String column,
+    required String definition,
+  }) async {
+    final columns = await db.rawQuery('PRAGMA table_info($table)');
+    final exists = columns.any((row) => row['name'] == column);
+    if (!exists) {
+      await db.execute('ALTER TABLE $table ADD COLUMN $column $definition');
+    }
   }
 }

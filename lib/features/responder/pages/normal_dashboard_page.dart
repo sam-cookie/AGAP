@@ -1,17 +1,85 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'package:agap/features/responder/data/responder_dashboard_data.dart';
+import 'package:agap/features/responder/data/responder_service.dart';
+import 'package:agap/features/responder/pages/emergency_dashboard_page.dart';
 import 'package:agap/features/responder/pages/profile_page.dart';
 import 'package:agap/features/responder/widgets/dashboard_section_card.dart';
 import 'package:agap/theme/color.dart';
 
-class ResponderNormalDashboardPage extends StatelessWidget {
+class ResponderNormalDashboardPage extends StatefulWidget {
   const ResponderNormalDashboardPage({
     super.key,
     required this.data,
   });
 
   final ResponderDashboardData data;
+
+  @override
+  State<ResponderNormalDashboardPage> createState() =>
+      _ResponderNormalDashboardPageState();
+}
+
+class _ResponderNormalDashboardPageState
+    extends State<ResponderNormalDashboardPage> {
+  final ResponderService _responderService = ResponderService();
+  Timer? _pollTimer;
+  late ResponderDashboardData _data;
+  bool _isRefreshing = false;
+  bool _isNavigatingToEmergency = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _data = widget.data;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _refreshDashboard();
+    });
+    _pollTimer = Timer.periodic(
+      const Duration(seconds: 5),
+      (_) => _refreshDashboard(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _pollTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _refreshDashboard() async {
+    if (_isRefreshing || !mounted) return;
+
+    _isRefreshing = true;
+    try {
+      final refreshedData = await _responderService.getDashboardData();
+      if (!mounted) return;
+
+      if (refreshedData.emergencyDispatch != null) {
+        _pollTimer?.cancel();
+        if (_isNavigatingToEmergency) return;
+        _isNavigatingToEmergency = true;
+        await Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(
+            builder: (_) => ResponderEmergencyDashboardPage(
+              data: refreshedData,
+            ),
+          ),
+        );
+        return;
+      }
+
+      setState(() {
+        _data = refreshedData;
+      });
+    } catch (_) {
+      // Keep the last good dashboard state if refresh fails.
+    } finally {
+      _isRefreshing = false;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -31,7 +99,7 @@ class ResponderNormalDashboardPage extends StatelessWidget {
                       onTap: () {
                         Navigator.of(context).push(
                           MaterialPageRoute<void>(
-                            builder: (_) => ResponderProfilePage(data: data),
+                            builder: (_) => ResponderProfilePage(data: _data),
                           ),
                         );
                       },
@@ -47,7 +115,7 @@ class ResponderNormalDashboardPage extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          data.profile.name,
+                          _data.profile.name,
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 20,
@@ -56,7 +124,7 @@ class ResponderNormalDashboardPage extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          data.profile.teamAndStationLabel,
+                          _data.profile.teamAndStationLabel,
                           style: const TextStyle(
                             color: Color(0xFFB8B8B8),
                             fontSize: 12,
@@ -111,18 +179,18 @@ class ResponderNormalDashboardPage extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: 14),
-                          _InfoRow(label: 'Team', value: data.teamStation.team),
+                          _InfoRow(label: 'Team', value: _data.teamStation.team),
                           const SizedBox(height: 10),
                           _InfoRow(
                             label: 'Station',
-                            value: data.teamStation.station,
+                            value: _data.teamStation.station,
                           ),
                         ],
                       ),
                     ),
-                    if (data.weatherAdvisory != null) ...[
+                    if (_data.weatherAdvisory != null) ...[
                       const SizedBox(height: 16),
-                      _WeatherAdvisoryCard(data: data.weatherAdvisory!),
+                      _WeatherAdvisoryCard(data: _data.weatherAdvisory!),
                     ],
                     const SizedBox(height: 16),
                     DashboardSectionCard(

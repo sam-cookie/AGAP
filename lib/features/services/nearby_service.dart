@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:nearby_connections/nearby_connections.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:agap/features/services/database/alert_dao.dart';
 import 'package:agap/features/services/models/alert.dart';
 import 'package:agap/features/services/device_id.dart';
@@ -16,12 +18,46 @@ class NearbyService {
 
   /// Initialize Nearby (advertise + discover)
   static Future<void> init() async {
+    if (kIsWeb || !Platform.isAndroid) {
+      debugPrint('Nearby init skipped: supported only on Android.');
+      return;
+    }
+
     try {
+      final granted = await _requestPermissions();
+      if (!granted) {
+        debugPrint('Nearby init skipped: required permissions not granted.');
+        return;
+      }
+
       await _startAdvertising();
       await _startDiscovery();
     } catch (e) {
       debugPrint('Nearby init error: $e');
     }
+  }
+
+  static Future<bool> _requestPermissions() async {
+    final statuses = await [
+      Permission.location,
+      Permission.bluetooth,
+      Permission.bluetoothScan,
+      Permission.bluetoothConnect,
+    ].request();
+
+    final deniedPermissions = statuses.entries
+        .where((entry) => !entry.value.isGranted)
+        .map((entry) => entry.key.toString())
+        .toList();
+
+    if (deniedPermissions.isNotEmpty) {
+      debugPrint(
+        'Nearby permissions denied: ${deniedPermissions.join(', ')}',
+      );
+      return false;
+    }
+
+    return true;
   }
 
   /// Start advertising (let others find you)

@@ -17,11 +17,12 @@ class AlertTypes {
   static const String fire = 'FIRE';
   static const String flood = 'FLOOD';
   static const String earthquake = 'EARTHQUAKE';
-  static const String violence = 'VIOLENCE';
+  static const String securityThreat = 'SECURITY_THREAT';
+  static const String generalEmergency = 'GENERAL_EMERGENCY';
 
   static const List<AlertTypeOption> emergencyOptions = [
     AlertTypeOption(
-      code: danger,
+      code: generalEmergency,
       label: 'General Emergency',
       description: 'Use when you need urgent help but no specific category fits.',
     ),
@@ -46,7 +47,7 @@ class AlertTypes {
       description: 'For structural damage, aftershocks, or quake-related danger.',
     ),
     AlertTypeOption(
-      code: violence,
+      code: securityThreat,
       label: 'Security Threat',
       description: 'For violence, threats, or suspicious activity needing response.',
     ),
@@ -59,7 +60,8 @@ class AlertTypes {
     fire,
     flood,
     earthquake,
-    violence,
+    securityThreat,
+    generalEmergency,
   ];
 
   static bool isSupported(String type) => supported.contains(type);
